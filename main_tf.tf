@@ -62,3 +62,44 @@ resource "aws_ecs_task_definition" "demo-ecs-task-definition" {
 ]
 EOF
 }
+
+
+resource "aws_security_group" "open_all_ingress" {
+  name        = "open-all-ingress"
+  description = "Security group with all ingress open (for demo only)"
+  vpc_id      = "<your-vpc-id>" # Replace with your VPC ID
+
+  ingress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"           # -1 = all protocols
+    cidr_blocks = ["0.0.0.0/0"]  # open to the world
+    description = "Allow ALL inbound traffic (not for production!)"
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+    description = "Allow ALL outbound traffic"
+  }
+
+  tags = {
+    Name = "open-all-ingress"
+    Environment = "demo"
+  }
+}
+
+resource "aws_ecs_service" "demo-ecs-service-two" {
+  name            = "demo-app"
+  cluster         = aws_ecs_cluster.demo-ecs-cluster.id
+  task_definition = aws_ecs_task_definition.demo-ecs-task-definition.arn
+  launch_type     = "FARGATE"
+  network_configuration {
+    subnets          = [var.subnet]
+    assign_public_ip = true
+    security_groups  = [aws_security_group.open_all_ingress.id]
+  }
+  desired_count = 1
+}
